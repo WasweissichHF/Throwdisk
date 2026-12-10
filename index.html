@@ -1,9 +1,4 @@
-Hier ist der vollständige Code als einzelne Datei. Speichere ihn als `index.html` und öffne ihn im Browser. Auf dem Handy erscheinen Touch-Steuerung und Einstellungsmenü automatisch.
-
-- **Spieler 1:** `WASD`, `F` werfen, `G` dashen
-- **Spieler 2:** Pfeiltasten, `Enter` werfen, `Shift` dashen
-- **Controller:** Stick bewegt Spieler 2, `A` wirft, `B` dasht
-- Im Menü lassen sich die Touch-Joystick-Seite, Button-Größe und Controller-Unterstützung einstellen.
+Guter Hinweis. Hier ist die überarbeitete vollständige Version. Spieler können jetzt nicht mehr durch Hindernisse laufen. Die Scheibe prallt ab, versucht nach kurzer Zeit zurückzukehren und bleibt liegen, wenn sie dabei blockiert wird. Eine liegende Scheibe kann der Besitzer durch Berühren wieder aufheben.
 
 ```html
 <!DOCTYPE html>
@@ -12,7 +7,6 @@ Hier ist der vollständige Code als einzelne Datei. Speichere ihn als `index.htm
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
   <title>Disk-Duell</title>
-
   <style>
     * { box-sizing: border-box; }
 
@@ -21,46 +15,49 @@ Hier ist der vollständige Code als einzelne Datei. Speichere ihn als `index.htm
       min-height: 100vh;
       display: grid;
       place-items: center;
-      background: #101522;
-      color: #eef3ff;
+      background:
+        radial-gradient(ellipse at top, #263b58 0%, #111827 65%);
+      color: #eff6ff;
       font: 16px system-ui, sans-serif;
       overflow: hidden;
     }
 
-    main {
-      width: min(900px, 96vw);
+    main { width: min(900px, 96vw); }
+
+    h1 {
+      margin: 0 0 4px;
+      letter-spacing: .04em;
     }
 
-    h1 { margin: 0 0 8px; }
-
     p {
-      margin: 6px 0 14px;
-      color: #b9c4dc;
+      margin: 6px 0 12px;
+      color: #b7c6df;
     }
 
     canvas {
       display: block;
       width: 100%;
-      background: #1b2638;
-      border: 2px solid #52627e;
-      border-radius: 12px;
+      border: 2px solid #657b9e;
+      border-radius: 16px;
+      background: #152237;
+      box-shadow: 0 18px 55px #0008;
       touch-action: none;
     }
 
-    .hint { font-size: 14px; }
+    .hint { font-size: 13px; }
 
-    button, select, input {
-      font: inherit;
-    }
+    button, select, input { font: inherit; }
 
     button {
       color: white;
-      background: #405577;
-      border: 1px solid #8394b2;
-      border-radius: 8px;
+      background: #405b82;
+      border: 1px solid #9aafcf;
+      border-radius: 9px;
       padding: 9px 13px;
       cursor: pointer;
     }
+
+    button:hover { background: #52719d; }
 
     #menuButton {
       position: fixed;
@@ -77,17 +74,13 @@ Hier ist der vollständige Code als einzelne Datei. Speichere ihn als `index.htm
       transform: translate(-50%, -50%);
       width: min(340px, 90vw);
       padding: 20px;
-      border: 1px solid #71809b;
-      border-radius: 12px;
-      background: #182235;
-      box-shadow: 0 10px 40px #0009;
+      border: 1px solid #8298b8;
+      border-radius: 14px;
+      background: #18263b;
+      box-shadow: 0 12px 50px #000b;
     }
 
-    #settings.open {
-      display: grid;
-      gap: 14px;
-    }
-
+    #settings.open { display: grid; gap: 14px; }
     #settings h2 { margin: 0; }
 
     #settings label {
@@ -106,8 +99,8 @@ Hier ist der vollständige Code als einzelne Datei. Speichere ihn als `index.htm
       width: 130px;
       height: 130px;
       border-radius: 50%;
-      background: #ffffff30;
-      border: 2px solid #ffffff70;
+      background: #dce9ff25;
+      border: 2px solid #dce9ff75;
       touch-action: none;
     }
 
@@ -118,7 +111,7 @@ Hier ist der vollständige Code als einzelne Datei. Speichere ihn als `index.htm
       width: 46px;
       height: 46px;
       border-radius: 50%;
-      background: #ffffffb0;
+      background: #dce9ffee;
       pointer-events: none;
     }
 
@@ -134,32 +127,28 @@ Hier ist der vollständige Code als einzelne Datei. Speichere ihn als `index.htm
       width: var(--touch-size, 64px);
       height: var(--touch-size, 64px);
       padding: 0;
-      border: 2px solid #ffffff80;
       border-radius: 50%;
-      background: #405577dd;
-      font-weight: bold;
+      background: #405b82dd;
+      font-weight: 700;
       touch-action: none;
       user-select: none;
     }
 
     @media (pointer: coarse) {
       #touchControls { display: block; }
-      .hint { padding-bottom: 150px; }
+      .hint { padding-bottom: 145px; }
     }
   </style>
 </head>
-
 <body>
   <main>
     <h1>Disk-Duell</h1>
-    <p>Triff den anderen Spieler mit deiner abprallenden Wurfscheibe!</p>
-
+    <p>Wirf, lass die Scheibe abprallen und hol sie dir wieder!</p>
     <canvas id="game" width="900" height="560"></canvas>
-
     <p class="hint">
-      Spieler 1: WASD · F werfen · G dashen
+      Spieler 1: WASD · F werfen/aufheben · G dashen
       &nbsp;|&nbsp;
-      Spieler 2: Pfeiltasten · Enter werfen · Shift dashen
+      Spieler 2: Pfeiltasten · Enter werfen/aufheben · Shift dashen
     </p>
   </main>
 
@@ -167,7 +156,6 @@ Hier ist der vollständige Code als einzelne Datei. Speichere ihn als `index.htm
 
   <div id="settings">
     <h2>Steuerung</h2>
-
     <label>
       Touch-Joystick
       <select id="touchSide">
@@ -175,470 +163,444 @@ Hier ist der vollständige Code als einzelne Datei. Speichere ihn als `index.htm
         <option value="right">Rechts</option>
       </select>
     </label>
-
     <label>
       Button-Größe
       <input id="buttonSize" type="range" min="48" max="88" value="64">
     </label>
-
     <label>
       Controller aktivieren
       <input id="gamepadEnabled" type="checkbox" checked>
     </label>
-
     <button id="closeSettings">Fertig</button>
   </div>
 
   <div id="touchControls">
-    <div id="stick">
-      <div id="stickKnob"></div>
-    </div>
-
+    <div id="stick"><div id="stickKnob"></div></div>
     <div id="actionButtons">
       <button data-action="throw">Wurf</button>
       <button data-action="dash">Dash</button>
     </div>
   </div>
 
-  <script>
-    const canvas = document.querySelector("#game");
-    const ctx = canvas.getContext("2d");
-    const W = canvas.width;
-    const H = canvas.height;
+<script>
+const canvas = document.querySelector("#game");
+const ctx = canvas.getContext("2d");
+const W = canvas.width, H = canvas.height;
+const keys = new Set();
 
-    const keys = new Set();
+addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) {
+    e.preventDefault();
+  }
+  keys.add(k);
+});
+addEventListener("keyup", e => keys.delete(e.key.toLowerCase()));
 
-    // Tastatur
-    addEventListener("keydown", e => {
-      const key = e.key.toLowerCase();
+const settings = document.querySelector("#settings");
+document.querySelector("#menuButton").onclick = () => settings.classList.add("open");
+document.querySelector("#closeSettings").onclick = () => settings.classList.remove("open");
 
-      if ([
-        "arrowup", "arrowdown", "arrowleft", "arrowright", " "
-      ].includes(key)) {
-        e.preventDefault();
+document.querySelector("#buttonSize").addEventListener("input", e => {
+  document.documentElement.style.setProperty("--touch-size", `${e.target.value}px`);
+});
+
+document.querySelector("#touchSide").addEventListener("change", e => {
+  const left = e.target.value === "left";
+  const stick = document.querySelector("#stick");
+  const actions = document.querySelector("#actionButtons");
+  stick.style.left = left ? "24px" : "auto";
+  stick.style.right = left ? "auto" : "24px";
+  actions.style.left = left ? "auto" : "24px";
+  actions.style.right = left ? "24px" : "auto";
+});
+
+// Touch-Joystick, steuert Spieler 1
+const stick = document.querySelector("#stick");
+const knob = document.querySelector("#stickKnob");
+let stickPointer = null;
+
+stick.addEventListener("pointerdown", e => {
+  stickPointer = e.pointerId;
+  stick.setPointerCapture(e.pointerId);
+  updateStick(e);
+});
+stick.addEventListener("pointermove", e => {
+  if (e.pointerId === stickPointer) updateStick(e);
+});
+
+function updateStick(e) {
+  const r = stick.getBoundingClientRect();
+  let x = e.clientX - (r.left + r.width / 2);
+  let y = e.clientY - (r.top + r.height / 2);
+  const max = 38, d = Math.hypot(x, y) || 1;
+  if (d > max) { x = x / d * max; y = y / d * max; }
+
+  knob.style.transform = `translate(${x}px, ${y}px)`;
+  ["w", "a", "s", "d"].forEach(k => keys.delete(k));
+  if (y < -10) keys.add("w");
+  if (y > 10) keys.add("s");
+  if (x < -10) keys.add("a");
+  if (x > 10) keys.add("d");
+}
+
+function releaseStick() {
+  stickPointer = null;
+  knob.style.transform = "translate(0, 0)";
+  ["w", "a", "s", "d"].forEach(k => keys.delete(k));
+}
+stick.addEventListener("pointerup", releaseStick);
+stick.addEventListener("pointercancel", releaseStick);
+
+document.querySelectorAll("#actionButtons button").forEach(button => {
+  const key = button.dataset.action === "throw" ? "f" : "g";
+  button.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    keys.add(key);
+  });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(eventName => {
+    button.addEventListener(eventName, () => keys.delete(key));
+  });
+});
+
+// Hindernisse
+const blocks = [
+  { x: 265, y: 145, w: 45, h: 190 },
+  { x: 590, y: 225, w: 45, h: 190 },
+  { x: 415, y: 75, w: 70, h: 75 },
+  { x: 415, y: 410, w: 70, h: 75 }
+];
+
+function makePlayer(x, y, color, controls) {
+  return {
+    x, y, color, controls, radius: 15, speed: 2.8, score: 0,
+    faceX: color === "#55d6be" ? 1 : -1,
+    faceY: 0, dashTimer: 0, dashCooldown: 0,
+    throwCooldown: 0, invuln: 0, disc: null
+  };
+}
+
+const players = [
+  makePlayer(130, H / 2, "#55d6be", {
+    up: "w", down: "s", left: "a", right: "d", throw: "f", dash: "g"
+  }),
+  makePlayer(W - 130, H / 2, "#ff6b7d", {
+    up: "arrowup", down: "arrowdown",
+    left: "arrowleft", right: "arrowright", throw: "enter", dash: "shift"
+  })
+];
+
+function readGamepad() {
+  if (!document.querySelector("#gamepadEnabled").checked ||
+      !navigator.getGamepads) return;
+
+  const pad = [...navigator.getGamepads()].find(Boolean);
+  if (!pad) return;
+
+  const x = pad.axes[0] || 0, y = pad.axes[1] || 0;
+  setPadKey("arrowup", y < -0.35);
+  setPadKey("arrowdown", y > 0.35);
+  setPadKey("arrowleft", x < -0.35);
+  setPadKey("arrowright", x > 0.35);
+  setPadKey("enter", Boolean(pad.buttons[0]?.pressed));
+  setPadKey("shift", Boolean(pad.buttons[1]?.pressed));
+}
+
+function setPadKey(k, down) {
+  if (down) keys.add(k);
+  else keys.delete(k);
+}
+
+function circleRect(cx, cy, r, b) {
+  const px = Math.max(b.x, Math.min(cx, b.x + b.w));
+  const py = Math.max(b.y, Math.min(cy, b.y + b.h));
+  return (cx - px) ** 2 + (cy - py) ** 2 < r ** 2;
+}
+
+function blocked(x, y, radius) {
+  return blocks.some(b => circleRect(x, y, radius, b));
+}
+
+// Bewegung mit getrennter X/Y-Kollision, damit man an Wänden entlangrutschen kann
+function movePlayer(p, dx, dy) {
+  const nx = Math.max(p.radius, Math.min(W - p.radius, p.x + dx));
+  if (!blocked(nx, p.y, p.radius)) p.x = nx;
+
+  const ny = Math.max(p.radius, Math.min(H - p.radius, p.y + dy));
+  if (!blocked(p.x, ny, p.radius)) p.y = ny;
+}
+
+function throwOrPickup(p) {
+  if (p.throwCooldown > 0) return;
+
+  // Liegt die eigene Scheibe herum, muss man sie berühren, um sie aufzuheben.
+  if (p.disc?.state === "ground") {
+    if (Math.hypot(p.x - p.disc.x, p.y - p.disc.y) < 28) {
+      p.disc = null;
+      p.throwCooldown = 16;
+    }
+    return;
+  }
+
+  if (p.disc) return;
+
+  p.disc = {
+    x: p.x + p.faceX * 23,
+    y: p.y + p.faceY * 23,
+    vx: p.faceX * 7,
+    vy: p.faceY * 7,
+    state: "flying",
+    bounces: 0,
+    age: 0,
+    returnBlocked: 0,
+    groundTimer: 0
+  };
+  p.throwCooldown = 18;
+}
+
+function updatePlayer(p) {
+  const c = p.controls;
+  let dx = Number(keys.has(c.right)) - Number(keys.has(c.left));
+  let dy = Number(keys.has(c.down)) - Number(keys.has(c.up));
+  const length = Math.hypot(dx, dy);
+
+  if (length) {
+    dx /= length;
+    dy /= length;
+    p.faceX = dx;
+    p.faceY = dy;
+  }
+
+  if (keys.has(c.dash) && p.dashCooldown <= 0 && length) {
+    p.dashTimer = 8;
+    p.dashCooldown = 75;
+  }
+
+  const speed = p.dashTimer > 0 ? 8 : p.speed;
+  movePlayer(p, dx * speed, dy * speed);
+
+  p.dashTimer = Math.max(0, p.dashTimer - 1);
+  p.dashCooldown = Math.max(0, p.dashCooldown - 1);
+  p.throwCooldown = Math.max(0, p.throwCooldown - 1);
+  p.invuln = Math.max(0, p.invuln - 1);
+
+  if (keys.has(c.throw)) throwOrPickup(p);
+}
+
+function updateDisc(owner, target) {
+  const d = owner.disc;
+  if (!d) return;
+
+  if (d.state === "ground") {
+    d.groundTimer++;
+
+    // Die Scheibe verschwindet nach längerer Zeit und kann neu geworfen werden.
+    if (d.groundTimer > 600) owner.disc = null;
+    return;
+  }
+
+  d.age++;
+
+  // Nach kurzer Flugzeit versucht die Scheibe zurückzukehren.
+  if (d.age > 95) d.state = "returning";
+
+  if (d.state === "returning") {
+    const dx = owner.x - d.x, dy = owner.y - d.y;
+    const distance = Math.hypot(dx, dy) || 1;
+    const nextX = d.x + dx / distance * 7;
+    const nextY = d.y + dy / distance * 7;
+
+    // Hindernisse blockieren die Rückkehr: Scheibe landet danach.
+    if (blocked(nextX, nextY, 9)) {
+      d.returnBlocked++;
+      if (d.returnBlocked > 18) {
+        d.state = "ground";
+        d.vx = 0;
+        d.vy = 0;
+        d.groundTimer = 0;
       }
-
-      keys.add(key);
-    });
-
-    addEventListener("keyup", e => {
-      keys.delete(e.key.toLowerCase());
-    });
-
-    // Einstellungsmenü
-    const settings = document.querySelector("#settings");
-    const stick = document.querySelector("#stick");
-    const knob = document.querySelector("#stickKnob");
-
-    document.querySelector("#menuButton").addEventListener("click", () => {
-      settings.classList.add("open");
-    });
-
-    document.querySelector("#closeSettings").addEventListener("click", () => {
-      settings.classList.remove("open");
-    });
-
-    document.querySelector("#buttonSize").addEventListener("input", e => {
-      document.documentElement.style.setProperty(
-        "--touch-size",
-        `${e.target.value}px`
-      );
-    });
-
-    document.querySelector("#touchSide").addEventListener("change", e => {
-      const leftSide = e.target.value === "left";
-      const actions = document.querySelector("#actionButtons");
-
-      stick.style.left = leftSide ? "24px" : "auto";
-      stick.style.right = leftSide ? "auto" : "24px";
-
-      actions.style.left = leftSide ? "auto" : "24px";
-      actions.style.right = leftSide ? "24px" : "auto";
-    });
-
-    // Touch-Joystick steuert Spieler 1
-    let stickPointer = null;
-
-    stick.addEventListener("pointerdown", e => {
-      stickPointer = e.pointerId;
-      stick.setPointerCapture(e.pointerId);
-      updateStick(e);
-    });
-
-    stick.addEventListener("pointermove", e => {
-      if (e.pointerId === stickPointer) updateStick(e);
-    });
-
-    function updateStick(e) {
-      const rect = stick.getBoundingClientRect();
-      let x = e.clientX - (rect.left + rect.width / 2);
-      let y = e.clientY - (rect.top + rect.height / 2);
-
-      const max = 38;
-      const distance = Math.hypot(x, y) || 1;
-
-      if (distance > max) {
-        x = x / distance * max;
-        y = y / distance * max;
-      }
-
-      knob.style.transform = `translate(${x}px, ${y}px)`;
-
-      ["w", "a", "s", "d"].forEach(key => keys.delete(key));
-
-      if (y < -10) keys.add("w");
-      if (y > 10) keys.add("s");
-      if (x < -10) keys.add("a");
-      if (x > 10) keys.add("d");
+      return;
     }
 
-    function releaseStick() {
-      stickPointer = null;
-      knob.style.transform = "translate(0, 0)";
-      ["w", "a", "s", "d"].forEach(key => keys.delete(key));
-    }
+    d.returnBlocked = 0;
+    d.x = nextX;
+    d.y = nextY;
 
-    stick.addEventListener("pointerup", releaseStick);
-    stick.addEventListener("pointercancel", releaseStick);
+    if (distance < 22) owner.disc = null;
+    return;
+  }
 
-    // Touch-Aktionsbuttons
-    document.querySelectorAll("#actionButtons button").forEach(button => {
-      const key = button.dataset.action === "throw" ? "f" : "g";
+  // Flugphase und Abpraller
+  let nextX = d.x + d.vx;
+  let nextY = d.y + d.vy;
+  let bounced = false;
 
-      button.addEventListener("pointerdown", e => {
-        e.preventDefault();
-        keys.add(key);
-      });
+  if (nextX < 9 || nextX > W - 9) {
+    d.vx *= -1;
+    nextX = d.x + d.vx;
+    bounced = true;
+  }
 
-      ["pointerup", "pointercancel", "lostpointercapture"].forEach(eventName => {
-        button.addEventListener(eventName, () => keys.delete(key));
-      });
-    });
+  if (nextY < 9 || nextY > H - 9) {
+    d.vy *= -1;
+    nextY = d.y + d.vy;
+    bounced = true;
+  }
 
-    // Arena-Hindernisse
-    const blocks = [
-      { x: 265, y: 145, w: 45, h: 190 },
-      { x: 590, y: 225, w: 45, h: 190 },
-      { x: 415, y: 75,  w: 70, h: 75 },
-      { x: 415, y: 410, w: 70, h: 75 }
-    ];
+  if (blocked(nextX, d.y, 9)) {
+    d.vx *= -1;
+    nextX = d.x + d.vx;
+    bounced = true;
+  }
 
-    function makePlayer(x, y, color, controls) {
-      return {
-        x, y,
-        radius: 15,
-        color,
-        controls,
-        speed: 2.8,
-        score: 0,
-        faceX: color === "#55d6be" ? 1 : -1,
-        faceY: 0,
-        dashTimer: 0,
-        dashCooldown: 0,
-        throwCooldown: 0,
-        invuln: 0,
-        disc: null
-      };
-    }
+  if (blocked(nextX, nextY, 9)) {
+    d.vy *= -1;
+    nextY = d.y + d.vy;
+    bounced = true;
+  }
 
-    const players = [
-      makePlayer(130, H / 2, "#55d6be", {
-        up: "w", down: "s", left: "a", right: "d",
-        throw: "f", dash: "g"
-      }),
-      makePlayer(W - 130, H / 2, "#ff6b7d", {
-        up: "arrowup", down: "arrowdown",
-        left: "arrowleft", right: "arrowright",
-        throw: "enter", dash: "shift"
-      })
-    ];
+  if (bounced) d.bounces++;
+  d.x = nextX;
+  d.y = nextY;
 
-    // Gamepad steuert Spieler 2
-    function readGamepad() {
-      const enabled = document.querySelector("#gamepadEnabled").checked;
-      if (!enabled || !navigator.getGamepads) return;
+  // Treffer
+  if (Math.hypot(d.x - target.x, d.y - target.y) < target.radius + 8 &&
+      target.invuln <= 0) {
+    owner.score++;
+    target.x = target === players[0] ? 130 : W - 130;
+    target.y = H / 2;
+    target.invuln = 90;
+    owner.disc = null;
+    return;
+  }
 
-      const pads = [...navigator.getGamepads()];
-      const pad = pads.find(Boolean);
-      if (!pad) return;
+  // Zu viele Abpraller: Scheibe bleibt liegen und muss aufgehoben werden.
+  if (d.bounces >= 4 || d.age > 180) {
+    d.state = "ground";
+    d.vx = 0;
+    d.vy = 0;
+    d.groundTimer = 0;
+  }
+}
 
-      const x = pad.axes[0] || 0;
-      const y = pad.axes[1] || 0;
+function draw() {
+  ctx.clearRect(0, 0, W, H);
 
-      setGamepadKey("arrowup", y < -0.35);
-      setGamepadKey("arrowdown", y > 0.35);
-      setGamepadKey("arrowleft", x < -0.35);
-      setGamepadKey("arrowright", x > 0.35);
+  // Arena-Hintergrund und Raster
+  const gradient = ctx.createLinearGradient(0, 0, W, H);
+  gradient.addColorStop(0, "#1b304c");
+  gradient.addColorStop(1, "#142137");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, W, H);
 
-      // Übliche Standardbelegung: A werfen, B dashen
-      setGamepadKey("enter", Boolean(pad.buttons[0]?.pressed));
-      setGamepadKey("shift", Boolean(pad.buttons[1]?.pressed));
-    }
+  ctx.strokeStyle = "#ffffff0a";
+  ctx.lineWidth = 1;
+  for (let x = 20; x < W; x += 40) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+  for (let y = 20; y < H; y += 40) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
 
-    function setGamepadKey(key, pressed) {
-      if (pressed) keys.add(key);
-      else keys.delete(key);
-    }
+  // Dekorative Begrenzung
+  ctx.strokeStyle = "#8ba4c455";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(5, 5, W - 10, H - 10);
 
-    function circleRect(cx, cy, r, rect) {
-      const px = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
-      const py = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
-      const dx = cx - px;
-      const dy = cy - py;
-      return dx * dx + dy * dy < r * r;
-    }
+  // Hindernisse
+  for (const b of blocks) {
+    ctx.fillStyle = "#0b1423";
+    ctx.fillRect(b.x + 5, b.y + 7, b.w, b.h);
 
-    function throwDisc(player) {
-      if (player.disc || player.throwCooldown > 0) return;
+    const g = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h);
+    g.addColorStop(0, "#8194b3");
+    g.addColorStop(1, "#465b7d");
+    ctx.fillStyle = g;
+    ctx.fillRect(b.x, b.y, b.w, b.h);
 
-      player.disc = {
-        x: player.x + player.faceX * 23,
-        y: player.y + player.faceY * 23,
-        vx: player.faceX * 7,
-        vy: player.faceY * 7,
-        bounces: 0,
-        returning: false
-      };
+    ctx.strokeStyle = "#c5d5ed66";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(b.x + 2, b.y + 2, b.w - 4, b.h - 4);
+  }
 
-      player.throwCooldown = 0.2;
-    }
+  // Scheiben
+  for (const p of players) {
+    const d = p.disc;
+    if (!d) continue;
 
-    function updatePlayer(player) {
-      const c = player.controls;
+    ctx.beginPath();
+    ctx.arc(d.x, d.y + 3, 10, 0, Math.PI * 2);
+    ctx.fillStyle = "#0007";
+    ctx.fill();
 
-      let dx = Number(keys.has(c.right)) - Number(keys.has(c.left));
-      let dy = Number(keys.has(c.down)) - Number(keys.has(c.up));
-      const length = Math.hypot(dx, dy);
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, 9, 0, Math.PI * 2);
+    ctx.fillStyle = d.state === "ground" ? "#e6b85c" : "#fff0a6";
+    ctx.fill();
+    ctx.strokeStyle = "#fff8dd";
+    ctx.lineWidth = 2;
+    ctx.stroke();
 
-      if (length > 0) {
-        dx /= length;
-        dy /= length;
-        player.faceX = dx;
-        player.faceY = dy;
-      }
-
-      if (
-        keys.has(c.dash) &&
-        player.dashCooldown <= 0 &&
-        length > 0
-      ) {
-        player.dashTimer = 8;
-        player.dashCooldown = 75;
-      }
-
-      const speed = player.dashTimer > 0 ? 8 : player.speed;
-      player.x += dx * speed;
-      player.y += dy * speed;
-
-      player.dashTimer = Math.max(0, player.dashTimer - 1);
-      player.dashCooldown = Math.max(0, player.dashCooldown - 1);
-      player.throwCooldown = Math.max(0, player.throwCooldown - 1);
-      player.invuln = Math.max(0, player.invuln - 1);
-
-      player.x = Math.max(
-        player.radius,
-        Math.min(W - player.radius, player.x)
-      );
-      player.y = Math.max(
-        player.radius,
-        Math.min(H - player.radius, player.y)
-      );
-
-      if (keys.has(c.throw)) throwDisc(player);
-    }
-
-    function updateDisc(owner, target) {
-      const disc = owner.disc;
-      if (!disc) return;
-
-      if (disc.bounces >= 2) {
-        disc.returning = true;
-      }
-
-      if (disc.returning) {
-        const dx = owner.x - disc.x;
-        const dy = owner.y - disc.y;
-        const distance = Math.hypot(dx, dy) || 1;
-
-        disc.vx = dx / distance * 8;
-        disc.vy = dy / distance * 8;
-
-        if (distance < 22) {
-          owner.disc = null;
-          return;
-        }
-      }
-
-      disc.x += disc.vx;
-      disc.y += disc.vy;
-
-      // Abprallen an den Außenwänden
-      if (disc.x < 9 || disc.x > W - 9) {
-        disc.vx *= -1;
-        disc.x = Math.max(9, Math.min(W - 9, disc.x));
-        disc.bounces++;
-      }
-
-      if (disc.y < 9 || disc.y > H - 9) {
-        disc.vy *= -1;
-        disc.y = Math.max(9, Math.min(H - 9, disc.y));
-        disc.bounces++;
-      }
-
-      // Abprallen an Hindernissen
-      for (const block of blocks) {
-        if (circleRect(disc.x, disc.y, 9, block)) {
-          const closestX = Math.max(
-            block.x,
-            Math.min(disc.x, block.x + block.w)
-          );
-          const closestY = Math.max(
-            block.y,
-            Math.min(disc.y, block.y + block.h)
-          );
-
-          if (Math.abs(disc.x - closestX) > Math.abs(disc.y - closestY)) {
-            disc.vy *= -1;
-          } else {
-            disc.vx *= -1;
-          }
-
-          disc.x += disc.vx * 2;
-          disc.y += disc.vy * 2;
-          disc.bounces++;
-          break;
-        }
-      }
-
-      // Treffer
-      const hitDistance = Math.hypot(
-        disc.x - target.x,
-        disc.y - target.y
-      );
-
-      if (hitDistance < target.radius + 8 &&
-          target.invuln <= 0 &&
-          !disc.returning) {
-        owner.score++;
-
-        target.x = target === players[0] ? 130 : W - 130;
-        target.y = H / 2;
-        target.invuln = 90;
-        owner.disc = null;
-        return;
-      }
-
-      if (
-        disc.x < -20 || disc.x > W + 20 ||
-        disc.y < -20 || disc.y > H + 20
-      ) {
-        owner.disc = null;
-      }
-    }
-
-    function draw() {
-      ctx.clearRect(0, 0, W, H);
-
-      // Raster
-      ctx.strokeStyle = "#26344a";
-      ctx.lineWidth = 1;
-
-      for (let x = 30; x < W; x += 40) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, H);
-        ctx.stroke();
-      }
-
-      for (let y = 30; y < H; y += 40) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(W, y);
-        ctx.stroke();
-      }
-
-      // Hindernisse
-      for (const block of blocks) {
-        ctx.fillStyle = "#71809b";
-        ctx.fillRect(block.x, block.y, block.w, block.h);
-
-        ctx.fillStyle = "#8796b1";
-        ctx.fillRect(
-          block.x + 5,
-          block.y + 5,
-          block.w - 10,
-          block.h - 10
-        );
-      }
-
-      // Spieler und Scheiben
-      for (const player of players) {
-        if (player.disc) {
-          ctx.beginPath();
-          ctx.arc(player.disc.x, player.disc.y, 9, 0, Math.PI * 2);
-          ctx.fillStyle = "#fff2a6";
-          ctx.fill();
-          ctx.strokeStyle = "#ffffff";
-          ctx.stroke();
-        }
-
-        ctx.globalAlpha =
-          player.invuln > 0 && Math.floor(player.invuln / 6) % 2
-            ? 0.35
-            : 1;
-
-        ctx.beginPath();
-        ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
-        ctx.fillStyle = player.color;
-        ctx.fill();
-
-        ctx.beginPath();
-        ctx.moveTo(player.x, player.y);
-        ctx.lineTo(
-          player.x + player.faceX * 22,
-          player.y + player.faceY * 22
-        );
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 4;
-        ctx.stroke();
-
-        ctx.globalAlpha = 1;
-      }
-
-      // Punktestand
-      ctx.fillStyle = "#eef3ff";
-      ctx.font = "bold 24px system-ui";
+    if (d.state === "ground") {
+      ctx.fillStyle = "#fff0a6";
+      ctx.font = "12px system-ui";
       ctx.textAlign = "center";
-      ctx.fillText(
-        `${players[0].score}  :  ${players[1].score}`,
-        W / 2,
-        34
-      );
-
-      ctx.font = "14px system-ui";
-      ctx.fillStyle = "#b9c4dc";
-      ctx.fillText(
-        "Nach zwei Abprallern kehrt die Scheibe zurück",
-        W / 2,
-        H - 16
-      );
+      ctx.fillText("Aufheben", d.x, d.y - 16);
     }
+  }
 
-    function loop() {
-      readGamepad();
+  // Spieler
+  for (const p of players) {
+    ctx.globalAlpha =
+      p.invuln > 0 && Math.floor(p.invuln / 6) % 2 ? 0.35 : 1;
 
-      updatePlayer(players[0]);
-      updatePlayer(players[1]);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y + 4, p.radius + 2, 0, Math.PI * 2);
+    ctx.fillStyle = "#0006";
+    ctx.fill();
 
-      updateDisc(players[0], players[1]);
-      updateDisc(players[1], players[0]);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+    ctx.fillStyle = p.color;
+    ctx.fill();
 
-      draw();
-      requestAnimationFrame(loop);
-    }
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 3;
+    ctx.stroke();
 
-    loop();
-  </script>
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(p.x + p.faceX * 23, p.y + p.faceY * 23);
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    ctx.globalAlpha = 1;
+  }
+
+  // Punktestand und Meldung
+  ctx.fillStyle = "#f3f7ff";
+  ctx.font = "bold 25px system-ui";
+  ctx.textAlign = "center";
+  ctx.fillText(`${players[0].score}  :  ${players[1].score}`, W / 2, 35);
+
+  ctx.font = "13px system-ui";
+  ctx.fillStyle = "#c6d4eb";
+  ctx.fillText("Liegende Scheiben berühren, um sie aufzuheben", W / 2, H - 16);
+}
+
+function loop() {
+  readGamepad();
+  updatePlayer(players[0]);
+  updatePlayer(players[1]);
+  updateDisc(players[0], players[1]);
+  updateDisc(players[1], players[0]);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
 </body>
 </html>
 ```
