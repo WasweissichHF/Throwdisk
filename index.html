@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Disk-Duell</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #101522;
+      color: #eef3ff;
+      font: 16px system-ui, sans-serif;
+    }
+    main { width: min(900px, 96vw); }
+    h1 { margin: 0 0 8px; }
+    p { margin: 6px 0 14px; color: #b9c4dc; }
+    canvas {
+      display: block;
+      width: 100%;
+      background: #1b2638;
+      border: 2px solid #52627e;
+      border-radius: 12px;
+    }
+    .hint { font-size: 14px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Disk-Duell</h1>
+  <p>Triff den anderen Spieler mit deiner abprallenden Wurfscheibe!</p>
+  <canvas id="game" width="900" height="560"></canvas>
+  <p class="hint">
+    Spieler 1: WASD bewegen · F werfen · G dashen
+    &nbsp;|&nbsp;
+    Spieler 2: Pfeiltasten bewegen · Enter werfen · Shift dashen
+  </p>
+</main>
+
+<script>
+const canvas = document.querySelector("#game");
+const ctx = canvas.getContext("2d");
+const W = canvas.width, H = canvas.height;
+
+const keys = new Set();
+addEventListener("keydown", e => {
+  const key = e.key.toLowerCase();
+  if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
+    e.preventDefault();
+  }
+  keys.add(key);
+});
+addEventListener("keyup", e => keys.delete(e.key.toLowerCase()));
+
+const blocks = [
+  { x: 265, y: 145, w: 45, h: 190 },
+  { x: 590, y: 225, w: 45, h: 190 },
+  { x: 415, y: 75,  w: 70, h: 75 },
+  { x: 415, y: 410, w: 70, h: 75 }
+];
+
+function makePlayer(x, y, color, controls) {
+  return {
+    x, y, radius: 15, color, controls,
+    speed: 2.8, score: 0,
+    faceX: color === "#55d6be" ? 1 : -1,
+    faceY: 0, dashTimer: 0, dashCooldown: 0,
+    throwCooldown: 0, invuln: 0,
+    disc: null
+  };
+}
+
+const players = [
+  makePlayer(130, H / 2, "#55d6be", {
+    up: "w", down: "s", left: "a", right: "d",
+    throw: "f", dash: "g"
+  }),
+  makePlayer(W - 130, H / 2, "#ff6b7d", {
+    up: "arrowup", down: "arrowdown",
+    left: "arrowleft", right: "arrowright",
+    throw: "enter", dash: "shift"
+  })
+];
+
+function circleRect(cx, cy, r, rect) {
+  const px = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+  const py = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+  const dx = cx - px, dy = cy - py;
+  return dx * dx + dy * dy < r * r;
+}
+
+function throwDisc(p) {
+  if (p.disc || p.throwCooldown > 0) return;
+  p.disc = {
+    x: p.x + p.faceX * 23,
+    y: p.y + p.faceY * 23,
+    vx: p.faceX * 7,
+    vy: p.faceY * 7,
+    bounces: 0,
+    returning: false
+  };
+  p.throwCooldown = 0.2;
+}
+
+function updatePlayer(p) {
+  const c = p.controls;
+  let dx = Number(keys.has(c.right)) - Number(keys.has(c.left));
+  let dy = Number(keys.has(c.down)) - Number(keys.has(c.up));
+  const length = Math.hypot(dx, dy);
+
+  if (length) {
+    dx /= length; dy /= length;
+    p.faceX = dx; p.faceY = dy;
+  }
+
+  if (keys.has(c.dash) && p.dashCooldown <= 0 && length) {
+    p.dashTimer = 8;
+    p.dashCooldown = 75;
+  }
+
+  const speed = p.dashTimer > 0 ? 8 : p.speed;
+  p.x += dx * speed;
+  p.y += dy * speed;
+  p.dashTimer = Math.max(0, p.dashTimer - 1);
+  p.dashCooldown = Math.max(0, p.dashCooldown - 1);
+  p.throwCooldown = Math.max(0, p.throwCooldown - 1);
+  p.invuln = Math.max(0, p.invuln - 1);
+
+  p.x = Math.max(p.radius, Math.min(W - p.radius, p.x));
+  p.y = Math.max(p.radius, Math.min(H - p.radius, p.y));
+
+  if (keys.has(c.throw)) throwDisc(p);
+}
+
+function updateDisc(owner, target) {
+  const d = owner.disc;
+  if (!d) return;
+
+  // After two wall/object bounces, the disc homes back to its owner.
+  if (d.bounces >= 2) d.returning = true;
+
+  if (d.returning) {
+    const ax = owner.x - d.x, ay = owner.y - d.y;
+    const len = Math.hypot(ax, ay) || 1;
+    d.vx = (ax / len) * 8;
+    d.vy = (ay / len) * 8;
+
+    if (Math.hypot(ax, ay) < 22) {
+      owner.disc = null;
+      return;
+    }
+  }
+
+  d.x += d.vx;
+  d.y += d.vy;
+
+  if (d.x < 9 || d.x > W - 9) {
+    d.vx *= -1;
+    d.x = Math.max(9, Math.min(W - 9, d.x));
+    d.bounces++;
+  }
+  if (d.y < 9 || d.y > H - 9) {
+    d.vy *= -1;
+    d.y = Math.max(9, Math.min(H - 9, d.y));
+    d.bounces++;
+  }
+
+  for (const b of blocks) {
+    if (circleRect(d.x, d.y, 9, b)) {
+      // Reflect horizontally or vertically, based on the nearest edge.
+      const px = Math.max(b.x, Math.min(d.x, b.x + b.w));
+      const py = Math.max(b.y, Math.min(d.y, b.y + b.h));
+      if (Math.abs(d.x - px) > Math.abs(d.y - py)) d.vy *= -1;
+      else d.vx *= -1;
+
+      d.x += d.vx * 2;
+      d.y += d.vy * 2;
+      d.bounces++;
+      break;
+    }
+  }
+
+  const hit = Math.hypot(d.x - target.x, d.y - target.y) < target.radius + 8;
+  if (hit && target.invuln <= 0 && !d.returning) {
+    owner.score++;
+    target.x = target === players[0] ? 130 : W - 130;
+    target.y = H / 2;
+    target.invuln = 90;
+    owner.disc = null;
+    return;
+  }
+
+  if (d.x < -20 || d.x > W + 20 || d.y < -20 || d.y > H + 20) {
+    owner.disc = null;
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+
+  // Subtle arena grid
+  ctx.strokeStyle = "#26344a";
+  ctx.lineWidth = 1;
+  for (let x = 30; x < W; x += 40) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+  for (let y = 30; y < H; y += 40) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+
+  for (const b of blocks) {
+    ctx.fillStyle = "#71809b";
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.fillStyle = "#8796b1";
+    ctx.fillRect(b.x + 5, b.y + 5, b.w - 10, b.h - 10);
+  }
+
+  for (const p of players) {
+    if (p.disc) {
+      ctx.beginPath();
+      ctx.arc(p.disc.x, p.disc.y, 9, 0, Math.PI * 2);
+      ctx.fillStyle = "#fff2a6";
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.stroke();
+    }
+
+    ctx.globalAlpha = p.invuln > 0 && Math.floor(p.invuln / 6) % 2 ? 0.35 : 1;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+    ctx.fillStyle = p.color;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(p.x + p.faceX * 22, p.y + p.faceY * 22);
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  ctx.fillStyle = "#eef3ff";
+  ctx.font = "bold 24px system-ui";
+  ctx.textAlign = "center";
+  ctx.fillText(`${players[0].score}  :  ${players[1].score}`, W / 2, 34);
+
+  ctx.font = "14px system-ui";
+  ctx.fillStyle = "#b9c4dc";
+  ctx.fillText("Scheiben prallen ab und kehren nach zwei Abprallern zurück", W / 2, H - 16);
+}
+
+function loop() {
+  updatePlayer(players[0]);
+  updatePlayer(players[1]);
+  updateDisc(players[0], players[1]);
+  updateDisc(players[1], players[0]);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
