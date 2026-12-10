@@ -1,4 +1,4 @@
-Guter Hinweis. Hier ist die überarbeitete vollständige Version. Spieler können jetzt nicht mehr durch Hindernisse laufen. Die Scheibe prallt ab, versucht nach kurzer Zeit zurückzukehren und bleibt liegen, wenn sie dabei blockiert wird. Eine liegende Scheibe kann der Besitzer durch Berühren wieder aufheben.
+Hier ist der vollständige Code mit den Änderungen: Die Scheibe fliegt zunächst nur kurz weiter, Abpraller verlängern ihren Flug, danach versucht sie zurückzukommen. Eine liegende Scheibe hebt man automatisch auf, indem man darüberläuft.
 
 ```html
 <!DOCTYPE html>
@@ -7,6 +7,7 @@ Guter Hinweis. Hier ist die überarbeitete vollständige Version. Spieler könne
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
   <title>Disk-Duell</title>
+
   <style>
     * { box-sizing: border-box; }
 
@@ -15,8 +16,7 @@ Guter Hinweis. Hier ist die überarbeitete vollständige Version. Spieler könne
       min-height: 100vh;
       display: grid;
       place-items: center;
-      background:
-        radial-gradient(ellipse at top, #263b58 0%, #111827 65%);
+      background: radial-gradient(ellipse at top, #263b58 0%, #111827 65%);
       color: #eff6ff;
       font: 16px system-ui, sans-serif;
       overflow: hidden;
@@ -140,15 +140,18 @@ Guter Hinweis. Hier ist die überarbeitete vollständige Version. Spieler könne
     }
   </style>
 </head>
+
 <body>
   <main>
     <h1>Disk-Duell</h1>
     <p>Wirf, lass die Scheibe abprallen und hol sie dir wieder!</p>
+
     <canvas id="game" width="900" height="560"></canvas>
+
     <p class="hint">
-      Spieler 1: WASD · F werfen/aufheben · G dashen
+      Spieler 1: WASD · F werfen · G dashen
       &nbsp;|&nbsp;
-      Spieler 2: Pfeiltasten · Enter werfen/aufheben · Shift dashen
+      Spieler 2: Pfeiltasten · Enter werfen · Shift dashen
     </p>
   </main>
 
@@ -156,6 +159,7 @@ Guter Hinweis. Hier ist die überarbeitete vollständige Version. Spieler könne
 
   <div id="settings">
     <h2>Steuerung</h2>
+
     <label>
       Touch-Joystick
       <select id="touchSide">
@@ -163,14 +167,17 @@ Guter Hinweis. Hier ist die überarbeitete vollständige Version. Spieler könne
         <option value="right">Rechts</option>
       </select>
     </label>
+
     <label>
       Button-Größe
       <input id="buttonSize" type="range" min="48" max="88" value="64">
     </label>
+
     <label>
       Controller aktivieren
       <input id="gamepadEnabled" type="checkbox" checked>
     </label>
+
     <button id="closeSettings">Fertig</button>
   </div>
 
@@ -185,37 +192,56 @@ Guter Hinweis. Hier ist die überarbeitete vollständige Version. Spieler könne
 <script>
 const canvas = document.querySelector("#game");
 const ctx = canvas.getContext("2d");
-const W = canvas.width, H = canvas.height;
+const W = canvas.width;
+const H = canvas.height;
 const keys = new Set();
 
+// Tastatur
 addEventListener("keydown", e => {
-  const k = e.key.toLowerCase();
-  if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) {
+  const key = e.key.toLowerCase();
+
+  if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
     e.preventDefault();
   }
-  keys.add(k);
-});
-addEventListener("keyup", e => keys.delete(e.key.toLowerCase()));
 
+  keys.add(key);
+});
+
+addEventListener("keyup", e => {
+  keys.delete(e.key.toLowerCase());
+});
+
+// Einstellungsmenü
 const settings = document.querySelector("#settings");
-document.querySelector("#menuButton").onclick = () => settings.classList.add("open");
-document.querySelector("#closeSettings").onclick = () => settings.classList.remove("open");
+
+document.querySelector("#menuButton").addEventListener("click", () => {
+  settings.classList.add("open");
+});
+
+document.querySelector("#closeSettings").addEventListener("click", () => {
+  settings.classList.remove("open");
+});
 
 document.querySelector("#buttonSize").addEventListener("input", e => {
-  document.documentElement.style.setProperty("--touch-size", `${e.target.value}px`);
+  document.documentElement.style.setProperty(
+    "--touch-size",
+    `${e.target.value}px`
+  );
 });
 
 document.querySelector("#touchSide").addEventListener("change", e => {
-  const left = e.target.value === "left";
+  const leftSide = e.target.value === "left";
   const stick = document.querySelector("#stick");
   const actions = document.querySelector("#actionButtons");
-  stick.style.left = left ? "24px" : "auto";
-  stick.style.right = left ? "auto" : "24px";
-  actions.style.left = left ? "auto" : "24px";
-  actions.style.right = left ? "24px" : "auto";
+
+  stick.style.left = leftSide ? "24px" : "auto";
+  stick.style.right = leftSide ? "auto" : "24px";
+
+  actions.style.left = leftSide ? "auto" : "24px";
+  actions.style.right = leftSide ? "24px" : "auto";
 });
 
-// Touch-Joystick, steuert Spieler 1
+// Touch-Joystick: Spieler 1
 const stick = document.querySelector("#stick");
 const knob = document.querySelector("#stickKnob");
 let stickPointer = null;
@@ -225,19 +251,29 @@ stick.addEventListener("pointerdown", e => {
   stick.setPointerCapture(e.pointerId);
   updateStick(e);
 });
+
 stick.addEventListener("pointermove", e => {
   if (e.pointerId === stickPointer) updateStick(e);
 });
 
 function updateStick(e) {
-  const r = stick.getBoundingClientRect();
-  let x = e.clientX - (r.left + r.width / 2);
-  let y = e.clientY - (r.top + r.height / 2);
-  const max = 38, d = Math.hypot(x, y) || 1;
-  if (d > max) { x = x / d * max; y = y / d * max; }
+  const rect = stick.getBoundingClientRect();
+
+  let x = e.clientX - (rect.left + rect.width / 2);
+  let y = e.clientY - (rect.top + rect.height / 2);
+
+  const max = 38;
+  const distance = Math.hypot(x, y) || 1;
+
+  if (distance > max) {
+    x = x / distance * max;
+    y = y / distance * max;
+  }
 
   knob.style.transform = `translate(${x}px, ${y}px)`;
-  ["w", "a", "s", "d"].forEach(k => keys.delete(k));
+
+  ["w", "a", "s", "d"].forEach(key => keys.delete(key));
+
   if (y < -10) keys.add("w");
   if (y > 10) keys.add("s");
   if (x < -10) keys.add("a");
@@ -247,17 +283,21 @@ function updateStick(e) {
 function releaseStick() {
   stickPointer = null;
   knob.style.transform = "translate(0, 0)";
-  ["w", "a", "s", "d"].forEach(k => keys.delete(k));
+  ["w", "a", "s", "d"].forEach(key => keys.delete(key));
 }
+
 stick.addEventListener("pointerup", releaseStick);
 stick.addEventListener("pointercancel", releaseStick);
 
+// Touch-Aktionsbuttons
 document.querySelectorAll("#actionButtons button").forEach(button => {
   const key = button.dataset.action === "throw" ? "f" : "g";
+
   button.addEventListener("pointerdown", e => {
     e.preventDefault();
     keys.add(key);
   });
+
   ["pointerup", "pointercancel", "lostpointercapture"].forEach(eventName => {
     button.addEventListener(eventName, () => keys.delete(key));
   });
@@ -267,310 +307,384 @@ document.querySelectorAll("#actionButtons button").forEach(button => {
 const blocks = [
   { x: 265, y: 145, w: 45, h: 190 },
   { x: 590, y: 225, w: 45, h: 190 },
-  { x: 415, y: 75, w: 70, h: 75 },
+  { x: 415, y: 75,  w: 70, h: 75 },
   { x: 415, y: 410, w: 70, h: 75 }
 ];
 
 function makePlayer(x, y, color, controls) {
   return {
-    x, y, color, controls, radius: 15, speed: 2.8, score: 0,
+    x, y, color, controls,
+    radius: 15,
+    speed: 2.8,
+    score: 0,
     faceX: color === "#55d6be" ? 1 : -1,
-    faceY: 0, dashTimer: 0, dashCooldown: 0,
-    throwCooldown: 0, invuln: 0, disc: null
+    faceY: 0,
+    dashTimer: 0,
+    dashCooldown: 0,
+    throwCooldown: 0,
+    invuln: 0,
+    disc: null
   };
 }
 
 const players = [
   makePlayer(130, H / 2, "#55d6be", {
-    up: "w", down: "s", left: "a", right: "d", throw: "f", dash: "g"
+    up: "w", down: "s", left: "a", right: "d",
+    throw: "f", dash: "g"
   }),
   makePlayer(W - 130, H / 2, "#ff6b7d", {
     up: "arrowup", down: "arrowdown",
-    left: "arrowleft", right: "arrowright", throw: "enter", dash: "shift"
+    left: "arrowleft", right: "arrowright",
+    throw: "enter", dash: "shift"
   })
 ];
 
+// Controller: steuert Spieler 2
 function readGamepad() {
   if (!document.querySelector("#gamepadEnabled").checked ||
-      !navigator.getGamepads) return;
+      !navigator.getGamepads) {
+    return;
+  }
 
   const pad = [...navigator.getGamepads()].find(Boolean);
   if (!pad) return;
 
-  const x = pad.axes[0] || 0, y = pad.axes[1] || 0;
+  const x = pad.axes[0] || 0;
+  const y = pad.axes[1] || 0;
+
   setPadKey("arrowup", y < -0.35);
   setPadKey("arrowdown", y > 0.35);
   setPadKey("arrowleft", x < -0.35);
   setPadKey("arrowright", x > 0.35);
+
+  // Übliches Standard-Layout: A werfen, B dashen
   setPadKey("enter", Boolean(pad.buttons[0]?.pressed));
   setPadKey("shift", Boolean(pad.buttons[1]?.pressed));
 }
 
-function setPadKey(k, down) {
-  if (down) keys.add(k);
-  else keys.delete(k);
+function setPadKey(key, pressed) {
+  if (pressed) keys.add(key);
+  else keys.delete(key);
 }
 
-function circleRect(cx, cy, r, b) {
-  const px = Math.max(b.x, Math.min(cx, b.x + b.w));
-  const py = Math.max(b.y, Math.min(cy, b.y + b.h));
-  return (cx - px) ** 2 + (cy - py) ** 2 < r ** 2;
+function circleRect(cx, cy, radius, rect) {
+  const px = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+  const py = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+
+  return (cx - px) ** 2 + (cy - py) ** 2 < radius ** 2;
 }
 
 function blocked(x, y, radius) {
-  return blocks.some(b => circleRect(x, y, radius, b));
+  return blocks.some(block => circleRect(x, y, radius, block));
 }
 
-// Bewegung mit getrennter X/Y-Kollision, damit man an Wänden entlangrutschen kann
-function movePlayer(p, dx, dy) {
-  const nx = Math.max(p.radius, Math.min(W - p.radius, p.x + dx));
-  if (!blocked(nx, p.y, p.radius)) p.x = nx;
+// Spielerbewegung mit Kollision gegen Hindernisse
+function movePlayer(player, dx, dy) {
+  const nextX = Math.max(
+    player.radius,
+    Math.min(W - player.radius, player.x + dx)
+  );
 
-  const ny = Math.max(p.radius, Math.min(H - p.radius, p.y + dy));
-  if (!blocked(p.x, ny, p.radius)) p.y = ny;
-}
-
-function throwOrPickup(p) {
-  if (p.throwCooldown > 0) return;
-
-  // Liegt die eigene Scheibe herum, muss man sie berühren, um sie aufzuheben.
-  if (p.disc?.state === "ground") {
-    if (Math.hypot(p.x - p.disc.x, p.y - p.disc.y) < 28) {
-      p.disc = null;
-      p.throwCooldown = 16;
-    }
-    return;
+  if (!blocked(nextX, player.y, player.radius)) {
+    player.x = nextX;
   }
 
-  if (p.disc) return;
+  const nextY = Math.max(
+    player.radius,
+    Math.min(H - player.radius, player.y + dy)
+  );
 
-  p.disc = {
-    x: p.x + p.faceX * 23,
-    y: p.y + p.faceY * 23,
-    vx: p.faceX * 7,
-    vy: p.faceY * 7,
+  if (!blocked(player.x, nextY, player.radius)) {
+    player.y = nextY;
+  }
+}
+
+// Werfen
+function throwDisc(player) {
+  if (player.throwCooldown > 0 || player.disc) return;
+
+  player.disc = {
+    x: player.x + player.faceX * 23,
+    y: player.y + player.faceY * 23,
+    vx: player.faceX * 7,
+    vy: player.faceY * 7,
     state: "flying",
-    bounces: 0,
     age: 0,
+    flightTime: 48,
     returnBlocked: 0,
     groundTimer: 0
   };
-  p.throwCooldown = 18;
+
+  player.throwCooldown = 18;
 }
 
-function updatePlayer(p) {
-  const c = p.controls;
+function updatePlayer(player) {
+  const c = player.controls;
+
   let dx = Number(keys.has(c.right)) - Number(keys.has(c.left));
   let dy = Number(keys.has(c.down)) - Number(keys.has(c.up));
   const length = Math.hypot(dx, dy);
 
-  if (length) {
+  if (length > 0) {
     dx /= length;
     dy /= length;
-    p.faceX = dx;
-    p.faceY = dy;
+    player.faceX = dx;
+    player.faceY = dy;
   }
 
-  if (keys.has(c.dash) && p.dashCooldown <= 0 && length) {
-    p.dashTimer = 8;
-    p.dashCooldown = 75;
+  if (keys.has(c.dash) && player.dashCooldown <= 0 && length > 0) {
+    player.dashTimer = 8;
+    player.dashCooldown = 75;
   }
 
-  const speed = p.dashTimer > 0 ? 8 : p.speed;
-  movePlayer(p, dx * speed, dy * speed);
+  const speed = player.dashTimer > 0 ? 8 : player.speed;
+  movePlayer(player, dx * speed, dy * speed);
 
-  p.dashTimer = Math.max(0, p.dashTimer - 1);
-  p.dashCooldown = Math.max(0, p.dashCooldown - 1);
-  p.throwCooldown = Math.max(0, p.throwCooldown - 1);
-  p.invuln = Math.max(0, p.invuln - 1);
+  // Automatisch aufheben, wenn der Besitzer über die liegende Scheibe läuft
+  if (
+    player.disc?.state === "ground" &&
+    Math.hypot(player.x - player.disc.x, player.y - player.disc.y) <
+      player.radius + 12
+  ) {
+    player.disc = null;
+  }
 
-  if (keys.has(c.throw)) throwOrPickup(p);
+  player.dashTimer = Math.max(0, player.dashTimer - 1);
+  player.dashCooldown = Math.max(0, player.dashCooldown - 1);
+  player.throwCooldown = Math.max(0, player.throwCooldown - 1);
+  player.invuln = Math.max(0, player.invuln - 1);
+
+  if (keys.has(c.throw)) throwDisc(player);
+}
+
+function landDisc(disc) {
+  disc.state = "ground";
+  disc.vx = 0;
+  disc.vy = 0;
+  disc.groundTimer = 0;
 }
 
 function updateDisc(owner, target) {
-  const d = owner.disc;
-  if (!d) return;
+  const disc = owner.disc;
+  if (!disc) return;
 
-  if (d.state === "ground") {
-    d.groundTimer++;
+  if (disc.state === "ground") {
+    disc.groundTimer++;
 
-    // Die Scheibe verschwindet nach längerer Zeit und kann neu geworfen werden.
-    if (d.groundTimer > 600) owner.disc = null;
+    // Nach 10 Sekunden verschwindet die Scheibe und kann neu geworfen werden.
+    if (disc.groundTimer > 600) owner.disc = null;
     return;
   }
 
-  d.age++;
-
-  // Nach kurzer Flugzeit versucht die Scheibe zurückzukehren.
-  if (d.age > 95) d.state = "returning";
-
-  if (d.state === "returning") {
-    const dx = owner.x - d.x, dy = owner.y - d.y;
+  if (disc.state === "returning") {
+    const dx = owner.x - disc.x;
+    const dy = owner.y - disc.y;
     const distance = Math.hypot(dx, dy) || 1;
-    const nextX = d.x + dx / distance * 7;
-    const nextY = d.y + dy / distance * 7;
 
-    // Hindernisse blockieren die Rückkehr: Scheibe landet danach.
+    const nextX = disc.x + dx / distance * 7;
+    const nextY = disc.y + dy / distance * 7;
+
+    // Hindernis blockiert die Rückkehr: Scheibe bleibt liegen.
     if (blocked(nextX, nextY, 9)) {
-      d.returnBlocked++;
-      if (d.returnBlocked > 18) {
-        d.state = "ground";
-        d.vx = 0;
-        d.vy = 0;
-        d.groundTimer = 0;
+      disc.returnBlocked++;
+
+      if (disc.returnBlocked > 18) {
+        landDisc(disc);
       }
       return;
     }
 
-    d.returnBlocked = 0;
-    d.x = nextX;
-    d.y = nextY;
+    disc.returnBlocked = 0;
+    disc.x = nextX;
+    disc.y = nextY;
 
     if (distance < 22) owner.disc = null;
     return;
   }
 
-  // Flugphase und Abpraller
-  let nextX = d.x + d.vx;
-  let nextY = d.y + d.vy;
+  disc.age++;
+
+  let nextX = disc.x + disc.vx;
+  let nextY = disc.y + disc.vy;
   let bounced = false;
 
+  // Abprallen an den Außenwänden
   if (nextX < 9 || nextX > W - 9) {
-    d.vx *= -1;
-    nextX = d.x + d.vx;
+    disc.vx *= -1;
+    nextX = disc.x + disc.vx;
     bounced = true;
   }
 
   if (nextY < 9 || nextY > H - 9) {
-    d.vy *= -1;
-    nextY = d.y + d.vy;
+    disc.vy *= -1;
+    nextY = disc.y + disc.vy;
     bounced = true;
   }
 
-  if (blocked(nextX, d.y, 9)) {
-    d.vx *= -1;
-    nextX = d.x + d.vx;
+  // Abprallen an Hindernissen
+  if (blocked(nextX, disc.y, 9)) {
+    disc.vx *= -1;
+    nextX = disc.x + disc.vx;
     bounced = true;
   }
 
   if (blocked(nextX, nextY, 9)) {
-    d.vy *= -1;
-    nextY = d.y + d.vy;
+    disc.vy *= -1;
+    nextY = disc.y + disc.vy;
     bounced = true;
   }
 
-  if (bounced) d.bounces++;
-  d.x = nextX;
-  d.y = nextY;
+  // Jeder Abpraller verlängert den Flug ein wenig.
+  if (bounced) {
+    disc.flightTime = Math.min(disc.flightTime + 22, 105);
+  }
+
+  disc.x = nextX;
+  disc.y = nextY;
 
   // Treffer
-  if (Math.hypot(d.x - target.x, d.y - target.y) < target.radius + 8 &&
-      target.invuln <= 0) {
+  if (
+    Math.hypot(disc.x - target.x, disc.y - target.y) <
+      target.radius + 8 &&
+    target.invuln <= 0
+  ) {
     owner.score++;
+
     target.x = target === players[0] ? 130 : W - 130;
     target.y = H / 2;
     target.invuln = 90;
+
     owner.disc = null;
     return;
   }
 
-  // Zu viele Abpraller: Scheibe bleibt liegen und muss aufgehoben werden.
-  if (d.bounces >= 4 || d.age > 180) {
-    d.state = "ground";
-    d.vx = 0;
-    d.vy = 0;
-    d.groundTimer = 0;
+  // Nach Ablauf der Flugzeit versucht die Scheibe zurückzukommen.
+  if (disc.age >= disc.flightTime) {
+    disc.state = "returning";
+    disc.returnBlocked = 0;
   }
 }
 
 function draw() {
   ctx.clearRect(0, 0, W, H);
 
-  // Arena-Hintergrund und Raster
   const gradient = ctx.createLinearGradient(0, 0, W, H);
   gradient.addColorStop(0, "#1b304c");
   gradient.addColorStop(1, "#142137");
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, W, H);
 
+  // Raster
   ctx.strokeStyle = "#ffffff0a";
   ctx.lineWidth = 1;
+
   for (let x = 20; x < W; x += 40) {
-    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
-  }
-  for (let y = 20; y < H; y += 40) {
-    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, H);
+    ctx.stroke();
   }
 
-  // Dekorative Begrenzung
+  for (let y = 20; y < H; y += 40) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
+  }
+
+  // Arena-Rand
   ctx.strokeStyle = "#8ba4c455";
   ctx.lineWidth = 4;
   ctx.strokeRect(5, 5, W - 10, H - 10);
 
   // Hindernisse
-  for (const b of blocks) {
+  for (const block of blocks) {
     ctx.fillStyle = "#0b1423";
-    ctx.fillRect(b.x + 5, b.y + 7, b.w, b.h);
+    ctx.fillRect(
+      block.x + 5,
+      block.y + 7,
+      block.w,
+      block.h
+    );
 
-    const g = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h);
-    g.addColorStop(0, "#8194b3");
-    g.addColorStop(1, "#465b7d");
-    ctx.fillStyle = g;
-    ctx.fillRect(b.x, b.y, b.w, b.h);
+    const gradient = ctx.createLinearGradient(
+      block.x, block.y,
+      block.x + block.w, block.y + block.h
+    );
+    gradient.addColorStop(0, "#8194b3");
+    gradient.addColorStop(1, "#465b7d");
+
+    ctx.fillStyle = gradient;
+    ctx.fillRect(block.x, block.y, block.w, block.h);
 
     ctx.strokeStyle = "#c5d5ed66";
     ctx.lineWidth = 2;
-    ctx.strokeRect(b.x + 2, b.y + 2, b.w - 4, b.h - 4);
+    ctx.strokeRect(
+      block.x + 2,
+      block.y + 2,
+      block.w - 4,
+      block.h - 4
+    );
   }
 
   // Scheiben
-  for (const p of players) {
-    const d = p.disc;
-    if (!d) continue;
+  for (const player of players) {
+    const disc = player.disc;
+    if (!disc) continue;
 
     ctx.beginPath();
-    ctx.arc(d.x, d.y + 3, 10, 0, Math.PI * 2);
+    ctx.arc(disc.x, disc.y + 3, 10, 0, Math.PI * 2);
     ctx.fillStyle = "#0007";
     ctx.fill();
 
     ctx.beginPath();
-    ctx.arc(d.x, d.y, 9, 0, Math.PI * 2);
-    ctx.fillStyle = d.state === "ground" ? "#e6b85c" : "#fff0a6";
+    ctx.arc(disc.x, disc.y, 9, 0, Math.PI * 2);
+    ctx.fillStyle = disc.state === "ground" ? "#e6b85c" : "#fff0a6";
     ctx.fill();
     ctx.strokeStyle = "#fff8dd";
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    if (d.state === "ground") {
+    if (disc.state === "ground") {
       ctx.fillStyle = "#fff0a6";
       ctx.font = "12px system-ui";
       ctx.textAlign = "center";
-      ctx.fillText("Aufheben", d.x, d.y - 16);
+      ctx.fillText("Drüberlaufen zum Aufheben", disc.x, disc.y - 16);
     }
   }
 
   // Spieler
-  for (const p of players) {
+  for (const player of players) {
     ctx.globalAlpha =
-      p.invuln > 0 && Math.floor(p.invuln / 6) % 2 ? 0.35 : 1;
+      player.invuln > 0 && Math.floor(player.invuln / 6) % 2
+        ? 0.35
+        : 1;
 
     ctx.beginPath();
-    ctx.arc(p.x, p.y + 4, p.radius + 2, 0, Math.PI * 2);
+    ctx.arc(
+      player.x,
+      player.y + 4,
+      player.radius + 2,
+      0,
+      Math.PI * 2
+    );
     ctx.fillStyle = "#0006";
     ctx.fill();
 
     ctx.beginPath();
-    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-    ctx.fillStyle = p.color;
+    ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+    ctx.fillStyle = player.color;
     ctx.fill();
-
     ctx.strokeStyle = "#ffffff";
     ctx.lineWidth = 3;
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.moveTo(p.x, p.y);
-    ctx.lineTo(p.x + p.faceX * 23, p.y + p.faceY * 23);
+    ctx.moveTo(player.x, player.y);
+    ctx.lineTo(
+      player.x + player.faceX * 23,
+      player.y + player.faceY * 23
+    );
     ctx.strokeStyle = "#ffffff";
     ctx.lineWidth = 4;
     ctx.stroke();
@@ -578,23 +692,34 @@ function draw() {
     ctx.globalAlpha = 1;
   }
 
-  // Punktestand und Meldung
+  // Punktestand
   ctx.fillStyle = "#f3f7ff";
   ctx.font = "bold 25px system-ui";
   ctx.textAlign = "center";
-  ctx.fillText(`${players[0].score}  :  ${players[1].score}`, W / 2, 35);
+  ctx.fillText(
+    `${players[0].score}  :  ${players[1].score}`,
+    W / 2,
+    35
+  );
 
   ctx.font = "13px system-ui";
   ctx.fillStyle = "#c6d4eb";
-  ctx.fillText("Liegende Scheiben berühren, um sie aufzuheben", W / 2, H - 16);
+  ctx.fillText(
+    "Abpraller verlängern den Flug · Über die liegende Scheibe laufen zum Aufheben",
+    W / 2,
+    H - 16
+  );
 }
 
 function loop() {
   readGamepad();
+
   updatePlayer(players[0]);
   updatePlayer(players[1]);
+
   updateDisc(players[0], players[1]);
   updateDisc(players[1], players[0]);
+
   draw();
   requestAnimationFrame(loop);
 }
